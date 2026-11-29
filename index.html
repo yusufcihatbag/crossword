@@ -5,48 +5,90 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kelime Bulmacası</title>
 <style>
-  :root { --cs: 40px; }
-  body { font-family: Arial, sans-serif; margin: 0; padding: 16px; background: #f4f4f4; color: #222; }
-  h1 { text-align: center; margin: 8px 0; }
-  input.field { padding: 8px; font-size: 15px; margin: 4px; width: 220px; }
-  button { padding: 8px 14px; font-size: 15px; margin: 4px; cursor: pointer; }
+   :root { --cs: 40px; }
+  * { -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: "Century Gothic", Arial, sans-serif;
+    margin: 0; padding: 16px; min-height: 100vh;
+    background: #0b1a3a; color: #e8eefc;
+  }
+  h1 { text-align: center; margin: 8px 0 12px; letter-spacing: 1px; }
+
+  input.field {
+    padding: 10px 12px; font-size: 15px; margin: 4px; width: 230px;
+    border: none; border-radius: 10px; background: #f6f6f4; color: #111;
+  }
+  button {
+    padding: 9px 16px; font-size: 15px; margin: 4px; cursor: pointer;
+    border: none; border-radius: 10px; background: #2c4a8f; color: #fff;
+    box-shadow: 0 3px 0 #1b3166; font-family: inherit;
+  }
+  button:hover { background: #3a5cae; }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #1b3166; }
+
   #auth { text-align: center; max-width: 520px; margin: 24px auto; }
-  #auth-msg { margin-top: 8px; color: #b00; min-height: 20px; }
+  #auth-msg { margin-top: 8px; color: #ff8a8a; min-height: 20px; }
   #app { display: none; }
   #topbar { text-align: center; font-size: 14px; margin-bottom: 8px; }
-  #stats { text-align: center; font-size: 14px; margin-bottom: 8px; color: #444; }
-  #current-clue { text-align: center; margin: 10px 0; min-height: 24px; font-weight: bold; }
-  .layout { display: flex; flex-wrap: wrap; gap: 24px; justify-content: center; }
-  #grid { display: grid; gap: 2px; background: #222; padding: 2px; width: max-content; height: max-content; }
-  .cell { width: var(--cs); height: var(--cs); position: relative; background: #fff; }
-  .cell.block { background: #222; }
-   .cell input {
+  #stats { text-align: center; font-size: 14px; margin-bottom: 8px; color: #9fb2e0; }
+  #current-clue { text-align: center; margin: 10px 0; min-height: 24px; font-weight: bold; color: #fff; }
+  #result { text-align: center; font-weight: bold; margin: 8px 0; min-height: 22px; color: #7be39a; }
+
+  .layout { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; align-items: flex-start; }
+
+  /* Izgara: çerçevesiz, serbest yapı */
+  #grid { display: grid; gap: 4px; background: transparent; padding: 6px; width: max-content; height: max-content; }
+
+  .cell {
+    width: var(--cs); height: var(--cs); position: relative;
+    background: #f7f7f5;
+    border-radius: 24%;
+    box-shadow:
+      0 3px 0 #b7bdcb,
+      0 5px 8px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 #ffffff,
+      inset 0 -2px 0 rgba(0, 0, 0, 0.06);
+    transition: background 0.15s;
+  }
+  .cell.block { background: transparent; box-shadow: none; }
+
+  .cell input {
     width: 100%; height: 100%; border: none; background: transparent;
-    text-align: center; box-sizing: border-box; cursor: pointer; outline: none;
-    font-family: "Century Gothic", sans-serif;
-    font-weight: bold;
-    text-transform: uppercase;
-    font-size: calc(var(--cs) * 0.5);
-    padding: calc(var(--cs) * 0.2) 0 0 0;
+    border-radius: inherit; text-align: center; box-sizing: border-box;
+    cursor: pointer; outline: none;
+    font-family: "Century Gothic", Arial, sans-serif;
+    font-weight: bold; text-transform: uppercase;
+    font-size: calc(var(--cs) * 0.52);
+    padding: calc(var(--cs) * 0.14) 0 0 0;
     color: #000000;
-    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
     caret-color: transparent;
   }
-  .cell input.wrong { color: #d00000; }
-  .cell input.right { color: #0a7a2f; }
-  .cell .num { position: absolute; top: 1px; left: 3px; font-size: 10px; pointer-events: none; }
-  .cell.active { background: #cfe8ff; }
-  .cell.current { background: #ffe38a; }
-  .cell input.wrong { color: #d00; }
-  .cell input.right { color: #0a7a2f; }
-  .buttons { text-align: center; margin-top: 12px; }
-  .clues { max-width: 340px; }
-  .clues h2 { margin: 0 0 8px 0; font-size: 18px; }
-  .clues ul { list-style: none; padding: 0; margin: 0 0 20px 0; }
-  .clues li { padding: 4px 6px; cursor: pointer; border-radius: 4px; font-size: 14px; }
-  .clues li:hover { background: #ddd; }
-  .clues li .ans { display: block; font-weight: bold; color: #0a5; }
-  #result { text-align: center; font-weight: bold; margin: 8px 0; min-height: 22px; }
+  .cell input.wrong { color: #e50000; }
+  .cell input.right { color: #14852f; }
+
+  /* Sözcük başı numarası ve ok: sol üst */
+  .cell .num {
+    position: absolute; top: calc(var(--cs) * 0.07); left: calc(var(--cs) * 0.12);
+    font-size: calc(var(--cs) * 0.26); font-weight: bold; line-height: 1;
+    color: #000; pointer-events: none; z-index: 2;
+    font-family: Arial, sans-serif;
+  }
+
+  .cell.active { background: #d9eaff; }
+  .cell.current { background: #ffe58a; }
+
+  /* İpucu listeleri */
+  .clues {
+    max-width: 340px; background: rgba(255, 255, 255, 0.06);
+    padding: 14px 16px; border-radius: 16px;
+  }
+  .clues h2 { margin: 0 0 8px 0; font-size: 17px; color: #fff; }
+  .clues ul { list-style: none; padding: 0; margin: 0 0 18px 0; }
+  .clues li { padding: 5px 8px; cursor: pointer; border-radius: 8px; font-size: 14px; color: #dbe5fb; }
+  .clues li:hover { background: rgba(255, 255, 255, 0.12); }
+  .clues li .ans { display: block; font-weight: bold; color: #7be39a; }
+  .buttons { text-align: center; margin-top: 16px; }
 </style>
 </head>
 <body>
@@ -244,12 +286,14 @@ function render(p) {
   const cs = Math.max(26, Math.min(40, Math.floor((window.innerWidth - 40) / W)));
   document.documentElement.style.setProperty("--cs", cs + "px");
   solution = Array.from({ length: H }, () => Array(W).fill(null));
-  const numbers = {};
+  const numbers = {}; const arrows = {};
   for (const e of p.entries) {
     e.done = false; // kelime doğru çözülüp kilitlendi mi?
     const dr = e.direction === "down" ? 1 : 0, dc = e.direction === "across" ? 1 : 0;
     for (let i = 0; i < e.length; i++) solution[e.row + dr * i][e.col + dc * i] = e.answer[i];
-    numbers[e.row + "," + e.col] = e.number;
+    const k0 = e.row + "," + e.col;
+    numbers[k0] = e.number;
+    arrows[k0] = (arrows[k0] || "") + (e.direction === "across" ? "→" : "↓");
   }
   gridEl.innerHTML = "";
   gridEl.style.gridTemplateColumns = `repeat(${W}, var(--cs))`;
@@ -263,7 +307,7 @@ function render(p) {
         const key = r + "," + c;
         if (numbers[key]) {
           const n = document.createElement("span");
-          n.className = "num"; n.textContent = numbers[key];
+          n.className = "num"; n.textContent = numbers[key] + arrows[key];
           cell.appendChild(n);
         }
         const input = document.createElement("input");
