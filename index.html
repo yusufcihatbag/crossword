@@ -1,398 +1,415 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" data-theme="dark">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Kelime Bulmacası</title>
 <style>
-  :root { --cs: 40px; }
-  * { -webkit-tap-highlight-color: transparent; }
-  html, body { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
-  body {
-    font-family: "Century Gothic", Arial, sans-serif;
-    margin: 0; min-height: 100vh;
-    padding: max(12px, env(safe-area-inset-top)) 12px calc(190px + env(safe-area-inset-bottom)) 12px;
-    background: #0b1a3a; color: #e8eefc;
-  }
-  h1 { text-align: center; margin: 6px 0 8px; font-size: 22px; letter-spacing: 1px; }
-
-  button {
-    padding: 9px 16px; font-size: 15px; margin: 4px; cursor: pointer;
-    border: none; border-radius: 10px; background: #2c4a8f; color: #fff;
-    box-shadow: 0 3px 0 #1b3166; font-family: inherit;
-  }
-  button:hover { background: #3a5cae; }
-  button:active { transform: translateY(2px); box-shadow: 0 1px 0 #1b3166; }
-  button:disabled { opacity: 0.5; }
-
-  #daybar { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; color: #9fb2e0; max-width: 520px; margin: 0 auto 6px; }
-  #goalbar { text-align: center; font-size: 14px; margin: 4px 0; }
-  button.goal { padding: 6px 16px; margin: 2px; background: #1b2f66; box-shadow: 0 2px 0 #12214a; }
-  button.goal.on { background: #ffe58a; color: #000; box-shadow: 0 2px 0 #c9a93a; }
-  #pbar { max-width: 520px; margin: 6px auto; height: 10px; background: rgba(255, 255, 255, 0.12); border-radius: 6px; overflow: hidden; }
-  #pfill { height: 100%; width: 0; background: #3ddc84; transition: width 0.3s; }
-  #stats { text-align: center; font-size: 13px; margin-bottom: 6px; color: #9fb2e0; }
-  #current-clue {
-    position: sticky; top: var(--ad-top, 0px); z-index: 20; background: #0b1a3a;
-    padding: 10px 8px; margin: 0 0 8px; text-align: center; min-height: 24px;
-    font-weight: bold; color: #fff; border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  }
-  #result { text-align: center; font-weight: bold; margin: 8px 0; min-height: 22px; color: #7be39a; }
-
-  .layout { display: flex; flex-wrap: wrap; gap: 28px; justify-content: center; align-items: flex-start; }
-  #gridwrap { max-width: 100%; overflow-x: auto; padding: 4px 4px 10px; }
-  #grid { display: grid; gap: 4px; background: transparent; padding: 6px; width: max-content; height: max-content; }
-
-  .cell {
-    width: var(--cs); height: var(--cs); position: relative;
-    background: #f7f7f5; border-radius: 24%;
-    box-shadow: 0 3px 0 #b7bdcb, 0 5px 8px rgba(0, 0, 0, 0.45),
-      inset 0 1px 0 #ffffff, inset 0 -2px 0 rgba(0, 0, 0, 0.06);
-    transition: background 0.15s;
-  }
-  .cell.block { background: transparent; box-shadow: none; }
-  .cell input {
-    width: 100%; height: 100%; border: none; background: transparent;
-    border-radius: inherit; text-align: center; box-sizing: border-box;
-    cursor: pointer; outline: none;
-    font-family: "Century Gothic", Arial, sans-serif;
-    font-weight: bold; text-transform: uppercase;
-    font-size: calc(var(--cs) * 0.52);
-    padding: calc(var(--cs) * 0.14) 0 0 0;
-    color: #000000; text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
-    caret-color: transparent;
-  }
-  .cell input.wrong { color: #e50000; }
-  .cell input.right { color: #14852f; }
-  .cell .num {
-    position: absolute; top: calc(var(--cs) * 0.07); left: calc(var(--cs) * 0.12);
-    font-size: calc(var(--cs) * 0.26); font-weight: bold; line-height: 1;
-    color: #000; pointer-events: none; z-index: 2; font-family: Arial, sans-serif;
-  }
-  .cell.active { background: #d9eaff; }
-  .cell.current { background: #ffe58a; }
-
-  .clues { max-width: 340px; background: rgba(255, 255, 255, 0.06); padding: 14px 16px; border-radius: 16px; }
-  .clues h2 { margin: 0 0 8px 0; font-size: 17px; color: #fff; }
-  .clues ul { list-style: none; padding: 0; margin: 0 0 18px 0; }
-  .clues li { padding: 5px 8px; cursor: pointer; border-radius: 8px; font-size: 14px; color: #dbe5fb; }
-  .clues li:hover { background: rgba(255, 255, 255, 0.12); }
-  .clues li .ans { display: block; font-weight: bold; color: #7be39a; }
-  .buttons { text-align: center; margin-top: 16px; }
-  .footer { text-align: center; margin-top: 24px; }
-  .footer button { background: transparent; box-shadow: none; font-size: 12px; color: #6f83b5; }
-
-  #kb {
-    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
-    background: #10224a; box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.5);
-    padding: 8px 8px calc(10px + env(safe-area-inset-bottom));
-  }
-  #kb .row { display: flex; justify-content: center; gap: 8px; margin: 6px 0; }
-  #kb .key {
-    width: min(15vw, 64px); height: 52px; margin: 0; padding: 0;
-    font-size: 22px; font-weight: bold; border-radius: 12px;
-    background: #f7f7f5; color: #000; box-shadow: 0 3px 0 #b7bdcb;
-  }
-  #kb .key.cons { background: #ffe58a; box-shadow: 0 3px 0 #c9a93a; }
-  #kb .key.ctl { background: #2c4a8f; color: #fff; box-shadow: 0 3px 0 #1b3166; }
-  #kb .key:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.3); }
+:root{--bg:#0b1a3a;--fg:#e8eefc;--sub:#9fb2e0;--panel:#10224a;--btn:#2c4a8f;--btn2:#1b3166;--cell:#f7f7f5;--sh:#b7bdcb;--ring:transparent;--act:#d9eaff;--cur:#ffe58a;--line:rgba(255,255,255,.14)}
+[data-theme=light]{--bg:#fff;--fg:#14203d;--sub:#5b6a8c;--panel:#f1f3f8;--btn:#3a63c8;--btn2:#254399;--cell:#fff;--sh:#c3c8d6;--ring:#d5d9e4;--act:#cfe3ff;--line:rgba(0,0,0,.14)}
+*{-webkit-tap-highlight-color:transparent;box-sizing:border-box}
+html,body{margin:0;height:100%;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{font-family:"Century Gothic",Arial,sans-serif;background:var(--bg);color:var(--fg);overflow:hidden}
+button{padding:9px 14px;font-size:15px;margin:3px;cursor:pointer;border:none;border-radius:10px;background:var(--btn);color:#fff;box-shadow:0 3px 0 var(--btn2);font-family:inherit}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--btn2)}
+button.sm{padding:6px 10px;font-size:14px}
+button.on{background:var(--cur);color:#000;box-shadow:0 3px 0 #c9a93a}
+.scr{display:none;flex-direction:column;height:calc(100dvh - var(--ad-top,0px));padding:max(10px,env(safe-area-inset-top)) 12px 0;overflow:auto}
+.scr.on{display:flex}
+.top{display:flex;justify-content:space-between;align-items:center}
+h1{text-align:center;margin:10px 0}
+.msg{text-align:center;color:var(--sub);min-height:22px}
+#levels,#plist{display:grid;gap:12px;max-width:520px;width:100%;margin:10px auto}
+#levels{grid-template-columns:1fr 1fr}
+#plist{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+#levels button,#plist button{padding:18px 8px;font-size:20px;font-weight:900;margin:0}
+#levels small,#plist small{display:block;font-size:11px;font-weight:normal;opacity:.8;margin-top:4px}
+#levels button.empty{background:var(--panel);color:var(--sub);box-shadow:0 3px 0 var(--line)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50}
+.modal.on{display:flex}
+.box{background:var(--panel);color:var(--fg);border-radius:16px;padding:16px;max-width:460px;width:92%;max-height:82vh;overflow:auto}
+.box h2{margin:0 0 8px}
+.wl div{padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+.wl b{display:inline-block;min-width:110px}
+.box button.row{display:block;width:calc(100% - 6px);text-align:left}
+.bar{display:flex;gap:2px;align-items:center;justify-content:center;flex-wrap:wrap}
+#clue{text-align:center;font-weight:bold;padding:8px;min-height:40px;border-bottom:1px solid var(--line)}
+#stat{text-align:center;font-size:12px;color:var(--sub);min-height:18px}
+#gw{flex:1;min-height:0;position:relative;overflow:hidden}
+#g{position:absolute;left:0;top:0;transform-origin:0 0;transition:transform .35s ease;display:grid;gap:4px}
+.cell{width:44px;height:44px;position:relative;background:var(--cell);border-radius:24%;box-shadow:0 0 0 1.5px var(--ring),0 3px 0 var(--sh),0 5px 8px rgba(0,0,0,.35);transition:background .15s}
+.cell.block{background:transparent;box-shadow:none}
+.cell.active{background:var(--act)}
+.cell.current{background:var(--cur)}
+.cell.pop{animation:pop .4s}
+@keyframes pop{50%{transform:scale(1.28)}}
+.cell.won{background:#2fbf5b;box-shadow:0 3px 0 #1b8a3c,0 5px 8px rgba(0,0,0,.35);animation:wave 1.1s ease-in-out 2}
+.cell.won input,.cell.won input.right{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.cell.won .num{color:#fff}
+@keyframes wave{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-10px) scale(1.14)}}
+.rl b{display:inline-block;min-width:110px}.rl .g{color:#14a34a}.rl .r{color:#e11d2e}
+.cell input{width:100%;height:100%;border:0;background:transparent;border-radius:inherit;text-align:center;outline:0;cursor:pointer;caret-color:transparent;
+ font-family:"Century Gothic","Arial Black",Arial,sans-serif;font-weight:900;font-size:30px;text-transform:uppercase;padding:5px 0 0;
+ color:#000;-webkit-text-stroke:.7px currentColor;text-shadow:0 1px 1px rgba(0,0,0,.3)}
+.cell input.wrong{color:#e50000}
+.cell input.right{color:#14852f}
+.cell .num{position:absolute;top:2px;left:4px;font-size:11px;font-weight:bold;line-height:1;color:#000;pointer-events:none;z-index:2;font-family:Arial,sans-serif}
+#kb{padding:6px 6px calc(8px + env(safe-area-inset-bottom));background:var(--panel);box-shadow:0 -4px 14px rgba(0,0,0,.3);margin:0 -12px}
+#kb .row{display:flex;justify-content:center;gap:8px;margin:5px 0}
+#kb .key{width:min(15vw,64px);height:54px;margin:0;padding:0;font-size:24px;font-weight:900;border-radius:12px;background:#f7f7f5;color:#000;box-shadow:0 3px 0 #b7bdcb}
+#kb .key.cons{background:#ffe58a;box-shadow:0 3px 0 #c9a93a}
+#kb .key.ctl{background:var(--btn);color:#fff;box-shadow:0 3px 0 var(--btn2)}
 </style>
 </head>
 <body>
 
-<h1>Kelime Bulmacası</h1>
-
-<div id="daybar"><span id="dayinfo"></span><span id="countdown"></span></div>
-<div id="goalbar">
-  Günlük hedef:
-  <button class="goal" data-g="20">20</button>
-  <button class="goal" data-g="50">50</button>
-  <button class="goal" data-g="100">100</button>
-</div>
-<div id="pbar"><div id="pfill"></div></div>
-<div id="stats"></div>
-<div id="current-clue">Yükleniyor...</div>
-<div id="result"></div>
-<div style="text-align:center"><button id="retry" style="display:none">Tekrar dene</button></div>
-
-<div class="layout">
-  <div id="gridwrap">
-    <div id="grid"></div>
-    <div class="buttons">
-      <button id="check">Kontrol</button>
-      <button id="finish">Bitir</button>
-      <button id="reveal">Cevapları göster</button>
-      <button id="newpuzzle">Sonraki bulmaca</button>
-    </div>
-  </div>
-  <div class="clues">
-    <h2>Soldan sağa</h2><ul id="across-list"></ul>
-    <h2>Yukarıdan aşağı</h2><ul id="down-list"></ul>
-  </div>
+<div id="home" class="scr on">
+  <div class="top"><span></span><span><button class="sm thbtn"></button><button class="sm stbtn">⚙</button></span></div>
+  <h1>Kelime Bulmacası</h1>
+  <div class="msg" id="homemsg"></div>
+  <div id="levels"></div>
 </div>
 
-<div class="footer"><button id="resetall">İlerlememi sıfırla</button></div>
-<div id="kb"></div>
+<div id="parts" class="scr">
+  <div class="top"><button class="sm" id="pback">← Geri</button><span><button class="sm thbtn"></button><button class="sm stbtn">⚙</button></span></div>
+  <h1 id="ptitle"></h1>
+  <div class="msg" id="pmsg"></div>
+  <div id="plist"></div>
+</div>
+
+<div id="game" class="scr" style="padding-bottom:0">
+  <div class="bar">
+    <button class="sm" id="gback">←</button>
+    <button class="sm goal" data-g="20">20</button><button class="sm goal" data-g="50">50</button><button class="sm goal" data-g="100">100</button>
+    <button class="sm" id="bvow">Sesli aç</button>
+    <button class="sm" id="bwide">Geniş</button>
+    <button class="sm" id="breveal">Cevap</button>
+    <button class="sm" id="bnext">⟳</button>
+    <button class="sm thbtn"></button><button class="sm stbtn">⚙</button>
+  </div>
+  <div id="stat"></div>
+  <div id="clue"></div>
+  <div id="gw"><div id="g"></div></div>
+  <div id="kb"></div>
+</div>
+
+<div class="modal" id="infom"><div class="box">
+  <h2 id="infot"></h2>
+  <div class="wl" id="infol"></div>
+  <div class="bar" style="margin-top:10px">
+    <button id="infostart">Başla</button>
+    <button id="infohide">Bir daha gösterme</button>
+  </div>
+</div></div>
+
+<div class="modal" id="resm"><div class="box">
+  <h2>🎉 Bulmaca tamamlandı</h2>
+  <div class="rl" id="resl"></div>
+  <div class="bar" style="margin-top:10px">
+    <button id="resnext">Sonraki bulmaca</button>
+    <button id="resclose">Tahtaya bak</button>
+  </div>
+</div></div>
+
+<div class="modal" id="setm"><div class="box">
+  <h2>Ayarlar</h2>
+  <div id="setl"></div>
+  <button class="row" id="resetall" style="background:#8a2b2b;box-shadow:0 3px 0 #5c1b1b">İlerlememi sıfırla</button>
+  <button class="row" id="setclose">Kapat</button>
+</div></div>
 
 <script>
 // ====== BURAYA KENDİ BİLGİLERİNİZİ YAZIN ======
-const SUPABASE_URL = "https://faiygstsfawtxdtgahhz.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZhaXlnc3RzZmF3dHhkdGdhaGh6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3NTg0NzgsImV4cCI6MjExMDMzNDQ3OH0.9MUrgXw27OU75b7F5Fn7T3EOpjd6iThOBj_wCqgjyoI";
+const SUPABASE_URL = "https://XXXXXXXX.supabase.co";
+const SUPABASE_ANON_KEY = "BURAYA_ANON_PUBLIC_ANAHTAR";
 // ===============================================
 
-// ---------- Ayarlar ----------
-const LEARNED_STREAK = 2;        // farklı günlerde üst üste kaç kez ilk denemede doğru = öğrenildi
-const CANDIDATES = 18;           // bir bulmaca için aday kelime sayısı
-const MIN_FILL = 10;             // açık kelime bundan azsa, bitmiş kelimelerle tamamlanır
-const LOCKED_GOALS = [];         // ileride premium için örn. [100]
-const TZ_OFFSET_MS = 3 * 3600 * 1000;   // Türkiye UTC+3
-const DAY_MS = 86400000;
-const STORE_KEY = "kb_store_v1";
-const CACHE_KEY = "kb_daily_cache_v1";
-
+const LEVELS = [["A1","A1"],["A2","A2"],["B1","B1"],["B2","B2"],["C1","C1"],["AK","Akademik"]];
+const LEARNED = 3, CAND = 18, STEP = 48;
 const $ = (id) => document.getElementById(id);
-const IS_APP = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-let isPremium = false;
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
 
-function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
+// ---------- Kayıt (yalnızca bu cihazda) ----------
+const store = Object.assign({ words: {}, pools: {}, n: 50 }, load("kb_v2", {}));
+store.set = Object.assign({ theme: "dark", info: true, zoom: true, sound: true }, store.set);
+const persist = () => save("kb_v2", store);
+const st = (id) => store.words[id] || { streak: 0, correct: 0, wrong: 0 };
+
+// ---------- Ekranlar, tema ----------
+function show(id) { document.querySelectorAll(".scr").forEach((s) => s.classList.toggle("on", s.id === id)); }
+function applyTheme() {
+  document.documentElement.dataset.theme = store.set.theme;
+  document.querySelectorAll(".thbtn").forEach((b) => (b.textContent = store.set.theme === "dark" ? "☀️" : "🌙"));
+}
+document.querySelectorAll(".thbtn").forEach((b) => b.addEventListener("click", () => {
+  store.set.theme = store.set.theme === "dark" ? "light" : "dark"; persist(); applyTheme();
+}));
+const SETROWS = [["theme", "Açık tema"], ["info", "Level başında kelime penceresi"], ["zoom", "Kelimeye yakınlaştır (kapalıysa tüm bulmaca tek açıda)"], ["sound", "Ses"]];
+function renderSettings() {
+  const box = $("setl"); box.innerHTML = "";
+  for (const [k, label] of SETROWS) {
+    const on = k === "theme" ? store.set.theme === "light" : store.set[k];
+    const b = el("button", "row", label + ": " + (on ? "Açık" : "Kapalı"));
+    b.addEventListener("click", () => {
+      if (k === "theme") store.set.theme = on ? "dark" : "light"; else store.set[k] = !store.set[k];
+      persist(); applyTheme(); renderSettings(); if (PUZZLE) cam();
+    });
+    box.appendChild(b);
   }
-  return a;
+}
+document.querySelectorAll(".stbtn").forEach((b) => b.addEventListener("click", () => { renderSettings(); $("setm").classList.add("on"); }));
+$("setclose").addEventListener("click", () => $("setm").classList.remove("on"));
+$("resetall").addEventListener("click", () => {
+  if (!confirm("Bu cihazdaki tüm ilerleme silinecek. Emin misin?")) return;
+  try { localStorage.removeItem("kb_v2"); } catch (e) {}
+  location.reload();
+});
+
+// ---------- Sunucu ----------
+async function rpc(fn, args, ck) {
+  try {
+    const h = { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" };
+    if (SUPABASE_ANON_KEY.startsWith("eyJ")) h.Authorization = "Bearer " + SUPABASE_ANON_KEY;
+    const r = await fetch(SUPABASE_URL + "/rest/v1/rpc/" + fn, { method: "POST", headers: h, body: JSON.stringify(args || {}) });
+    if (!r.ok) throw new Error("Sunucu hatası " + r.status);
+    const d = await r.json(); save(ck, d); return d;
+  } catch (e) { const c = load(ck, null); if (c) return c; throw e; }
 }
 
-// ---------- Cihazda saklama ----------
-function loadJSON(key, def) {
-  try { const s = localStorage.getItem(key); return s ? JSON.parse(s) : def; } catch (e) { return def; }
+// ---------- Level ve bölüm seçimi ----------
+let counts = {}, lvl = "", lvlName = "", part = 1, words = [], pool = [];
+async function home() {
+  show("home");
+  try { counts = await rpc("level_info", {}, "kb_li"); $("homemsg").textContent = ""; }
+  catch (e) { $("homemsg").textContent = "Yüklenemedi: " + e.message; }
+  const box = $("levels"); box.innerHTML = "";
+  for (const [code, name] of LEVELS) {
+    const n = counts[code] || 0;
+    const b = el("button", n ? "" : "empty", name);
+    b.appendChild(el("small", "", n ? n + " kelime" : "Yakında"));
+    b.addEventListener("click", () => openLevel(code, name));
+    box.appendChild(b);
+  }
 }
-function saveJSON(key, val) {
-  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+function openLevel(code, name) {
+  const n = counts[code] || 0;
+  if (!n) { $("homemsg").textContent = name + " için henüz kelime eklenmedi."; return; }
+  lvl = code; lvlName = name;
+  $("ptitle").textContent = name; $("pmsg").textContent = "Bir bölüm seç (her bölüm 100 kelime)";
+  const box = $("plist"); box.innerHTML = "";
+  for (let p = 1; p <= Math.ceil(n / 100); p++) {
+    const b = el("button", "", String(p));
+    b.appendChild(el("small", "", Math.min(100, n - (p - 1) * 100) + " kelime"));
+    b.addEventListener("click", () => openPart(p));
+    box.appendChild(b);
+  }
+  show("parts");
 }
-let store = loadJSON(STORE_KEY, null) || { words: {}, goal: 50, day: null };
-function saveStore() { saveJSON(STORE_KEY, store); }
+$("pback").addEventListener("click", home);
+async function openPart(p) {
+  part = p; $("pmsg").textContent = "Yükleniyor...";
+  try {
+    const d = await rpc("level_words", { lvl, part: p }, "kb_lw_" + lvl + "_" + p);
+    words = d.filter((w) => /^[A-Za-z]{3,12}$/.test(w.english.trim()))
+      .map((w) => ({ id: w.id, answer: w.english.trim().toUpperCase(), turkish: w.turkish }));
+  } catch (e) { $("pmsg").textContent = "Yüklenemedi: " + e.message; return; }
+  $("pmsg").textContent = "";
+  if (words.length < 2) { $("pmsg").textContent = "Bu bölümde yeterli kelime yok."; return; }
+  if (!store.set.info) { startGame(); return; }
+  $("infot").textContent = lvlName + " – Bölüm " + p;
+  const box = $("infol"); box.innerHTML = "";
+  for (const w of words) { const d = el("div"); d.appendChild(el("b", "", w.answer.toLowerCase())); d.appendChild(document.createTextNode(w.turkish)); box.appendChild(d); }
+  $("infom").classList.add("on");
+}
+$("infostart").addEventListener("click", () => { $("infom").classList.remove("on"); startGame(); });
+$("infohide").addEventListener("click", () => { store.set.info = false; persist(); $("infom").classList.remove("on"); startGame(); });
 
-// ---------- Saat (sunucu saatine göre) ----------
-let skew = 0;                                   // sunucu saati - cihaz saati
-const nowMs = () => Date.now() + skew;
-const dateStr = (ms) => new Date(ms + TZ_OFFSET_MS).toISOString().slice(0, 10);
-function msToMidnight() {
-  const n = nowMs() + TZ_OFFSET_MS;
-  return (Math.floor(n / DAY_MS) + 1) * DAY_MS - n;
+// ---------- Havuz: 20 / 50 / 100 kelime, sürekli döner ----------
+function ensurePool() {
+  const k = lvl + "-" + part + "-" + store.n, ids = new Set(words.map((w) => w.id));
+  let p = (store.pools[k] || []).filter((i) => ids.has(i));
+  const n = Math.min(store.n, words.length);
+  if (p.length < n) {
+    const have = new Set(p);
+    const rest = shuffle(words.filter((w) => !have.has(w.id)));
+    rest.sort((a, b) => (st(a.id).streak >= LEARNED) - (st(b.id).streak >= LEARNED));
+    for (const w of rest) { if (p.length >= n) break; p.push(w.id); }
+  }
+  store.pools[k] = p; persist(); pool = p;
+}
+function startGame() {
+  show("game"); ensurePool(); updateBar(); newPuzzle();
+}
+function updateBar() {
+  document.querySelectorAll(".goal").forEach((b) => b.classList.toggle("on", Number(b.dataset.g) === store.n));
+  const learned = pool.filter((i) => st(i).streak >= LEARNED).length;
+  $("stat").textContent = lvlName + " " + part + "  |  Havuz: " + pool.length + "  |  Öğrenilen: " + learned + "  |  Seri: " + combo;
+}
+document.querySelectorAll(".goal").forEach((b) => b.addEventListener("click", () => {
+  const g = Number(b.dataset.g); if (g === store.n) return;
+  store.n = g; if (PUZZLE && !finished) finish("skip");
+  ensurePool(); updateBar(); newPuzzle();
+}));
+$("gback").addEventListener("click", () => { if (PUZZLE && !finished) finish("skip"); PUZZLE = null; show("parts"); });
+$("bnext").addEventListener("click", () => { if (PUZZLE && !finished) finish("skip"); newPuzzle(); });
+
+function newPuzzle() {
+  clearTimeout(nextT); wide = false; updWide(); $("resm").classList.remove("on");
+  const byId = new Map(words.map((w) => [w.id, w]));
+  const c = pool.map((i) => byId.get(i)).filter(Boolean)
+    .map((w) => ({ w, k: st(w.id).streak * 2 + Math.random() * 5 }))
+    .sort((a, b) => a.k - b.k).slice(0, CAND).map((x) => x.w);
+  render(generatePuzzle(c, 15));
 }
 
 // ---------- Bulmaca üretici ----------
 function fits(g, a, r, c, dir, hasPlaced) {
   const dr = dir === "down" ? 1 : 0, dc = dir === "across" ? 1 : 0;
-  const er = r + dr * (a.length - 1), ec = c + dc * (a.length - 1);
-  const S = g.size;
+  const er = r + dr * (a.length - 1), ec = c + dc * (a.length - 1), S = g.size;
   if (r < 0 || c < 0 || er >= S || ec >= S) return -1;
   const at = (y, x) => (y >= 0 && x >= 0 && y < S && x < S) ? g.cells[y][x] : null;
   if (at(r - dr, c - dc) !== null || at(er + dr, ec + dc) !== null) return -1;
-  const bit = dir === "across" ? 1 : 2;
-  let inter = 0;
+  const bit = dir === "across" ? 1 : 2; let inter = 0;
   for (let i = 0; i < a.length; i++) {
     const y = r + dr * i, x = c + dc * i, ex = g.cells[y][x];
-    if (ex !== null) {
-      if (ex !== a[i]) return -1;
-      if (g.owner[y][x] & bit) return -1;
-      inter++;
-    } else if (at(y + dc, x + dr) !== null || at(y - dc, x - dr) !== null) {
-      return -1;
-    }
+    if (ex !== null) { if (ex !== a[i] || (g.owner[y][x] & bit)) return -1; inter++; }
+    else if (at(y + dc, x + dr) !== null || at(y - dc, x - dr) !== null) return -1;
   }
-  if (hasPlaced && inter === 0) return -1;
-  if (inter === a.length) return -1;
+  if ((hasPlaced && inter === 0) || inter === a.length) return -1;
   return inter;
 }
 function placeWord(g, w, r, c, dir) {
-  const dr = dir === "down" ? 1 : 0, dc = dir === "across" ? 1 : 0;
-  const bit = dir === "across" ? 1 : 2;
-  for (let i = 0; i < w.answer.length; i++) {
-    g.cells[r + dr * i][c + dc * i] = w.answer[i];
-    g.owner[r + dr * i][c + dc * i] |= bit;
-  }
+  const dr = dir === "down" ? 1 : 0, dc = dir === "across" ? 1 : 0, bit = dir === "across" ? 1 : 2;
+  for (let i = 0; i < w.answer.length; i++) { g.cells[r + dr * i][c + dc * i] = w.answer[i]; g.owner[r + dr * i][c + dc * i] |= bit; }
   g.placed.push({ w, row: r, col: c, dir });
 }
-function generatePuzzle(cands, size = 15) {
+function generatePuzzle(cands, size) {
   let best = null;
   for (let t = 0; t < 40; t++) {
-    const g = {
-      size,
-      cells: Array.from({ length: size }, () => Array(size).fill(null)),
-      owner: Array.from({ length: size }, () => Array(size).fill(0)),
-      placed: [],
-    };
-    const order = cands
-      .map((w) => ({ w, k: w.answer.length + Math.random() * 4 }))
-      .sort((a, b) => b.k - a.k)
-      .map((x) => x.w);
+    const g = { size, cells: Array.from({ length: size }, () => Array(size).fill(null)), owner: Array.from({ length: size }, () => Array(size).fill(0)), placed: [] };
+    const order = cands.map((w) => ({ w, k: w.answer.length + Math.random() * 4 })).sort((a, b) => b.k - a.k).map((x) => x.w);
     for (const w of order) {
       const a = w.answer;
-      if (g.placed.length === 0) {
-        placeWord(g, w, Math.floor(size / 2), Math.floor((size - a.length) / 2), "across");
-        continue;
-      }
-      let bestInter = 0, opts = [];
+      if (!g.placed.length) { placeWord(g, w, Math.floor(size / 2), Math.floor((size - a.length) / 2), "across"); continue; }
+      let bi = 0, opts = [];
       for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) for (const d of ["across", "down"]) {
         const n = fits(g, a, r, c, d, true);
-        if (n > 0) {
-          if (n > bestInter) { bestInter = n; opts = []; }
-          if (n === bestInter) opts.push([r, c, d]);
-        }
+        if (n > 0) { if (n > bi) { bi = n; opts = []; } if (n === bi) opts.push([r, c, d]); }
       }
-      if (opts.length) {
-        const [r, c, d] = opts[Math.floor(Math.random() * opts.length)];
-        placeWord(g, w, r, c, d);
-      }
+      if (opts.length) { const [r, c, d] = opts[Math.floor(Math.random() * opts.length)]; placeWord(g, w, r, c, d); }
     }
     if (!best || g.placed.length > best.length) best = g.placed;
     if (best.length >= Math.min(cands.length, 14)) break;
   }
-  return toPuzzle(best);
-}
-function toPuzzle(placed) {
-  const ext = (p) => ({
-    r2: p.row + (p.dir === "down" ? p.w.answer.length - 1 : 0),
-    c2: p.col + (p.dir === "across" ? p.w.answer.length - 1 : 0),
-  });
-  const minR = Math.min(...placed.map((p) => p.row));
-  const minC = Math.min(...placed.map((p) => p.col));
-  const maxR = Math.max(...placed.map((p) => ext(p).r2));
-  const maxC = Math.max(...placed.map((p) => ext(p).c2));
-  const entries = placed.map((p) => ({
-    id: p.w.id, answer: p.w.answer, turkish: p.w.turkish, filler: !!p.w.filler,
-    row: p.row - minR, col: p.col - minC, direction: p.dir, length: p.w.answer.length,
-  }));
+  const L = (p) => p.w.answer.length;
+  const minR = Math.min(...best.map((p) => p.row)), minC = Math.min(...best.map((p) => p.col));
+  const maxR = Math.max(...best.map((p) => p.row + (p.dir === "down" ? L(p) - 1 : 0)));
+  const maxC = Math.max(...best.map((p) => p.col + (p.dir === "across" ? L(p) - 1 : 0)));
+  const entries = best.map((p) => ({ id: p.w.id, answer: p.w.answer, turkish: p.w.turkish, row: p.row - minR, col: p.col - minC, direction: p.dir, length: L(p) }));
   const starts = [...new Set(entries.map((e) => e.row * 100 + e.col))].sort((a, b) => a - b);
   entries.forEach((e) => (e.number = starts.indexOf(e.row * 100 + e.col) + 1));
   entries.sort((a, b) => a.number - b.number);
   return { height: maxR - minR + 1, width: maxC - minC + 1, entries };
 }
 
-// ---------- Arayüz: ızgara ----------
-let PUZZLE = null, solution, inputs = {}, cellDivs = {}, dir = "across", cur = null, revealed = false, finished = false;
-const gridEl = $("grid");
-
+// ---------- Izgara ----------
+let PUZZLE = null, solution, inputs = {}, cellDivs = {}, dir = "across", cur = null, finished = false, revealed = false, nextT = 0;
+const gridEl = $("g");
 function render(p) {
-  PUZZLE = p; revealed = false; finished = false; dir = "across"; cur = null;
-  inputs = {}; cellDivs = {};
+  PUZZLE = p; finished = false; revealed = false; cur = null; inputs = {}; cellDivs = {};
   const H = p.height, W = p.width;
-  const cs = Math.max(22, Math.min(44, Math.floor((window.innerWidth - 36 - (W - 1) * 4) / W)));
-  document.documentElement.style.setProperty("--cs", cs + "px");
   solution = Array.from({ length: H }, () => Array(W).fill(null));
-  const numbers = {}, arrows = {};
+  const nums = {}, arrows = {};
   for (const e of p.entries) {
-    e.done = false;
+    e.done = false; e.wrong = false;
     const dr = e.direction === "down" ? 1 : 0, dc = e.direction === "across" ? 1 : 0;
     for (let i = 0; i < e.length; i++) solution[e.row + dr * i][e.col + dc * i] = e.answer[i];
-    const k0 = e.row + "," + e.col;
-    numbers[k0] = e.number;
-    arrows[k0] = (arrows[k0] || "") + (e.direction === "across" ? "→" : "↓");
+    const k0 = e.row + "," + e.col; nums[k0] = e.number; arrows[k0] = (arrows[k0] || "") + (e.direction === "across" ? "→" : "↓");
   }
   gridEl.innerHTML = "";
-  gridEl.style.gridTemplateColumns = `repeat(${W}, var(--cs))`;
-  for (let r = 0; r < H; r++) {
-    for (let c = 0; c < W; c++) {
-      const cell = document.createElement("div");
-      cell.className = "cell";
-      if (solution[r][c] === null) {
-        cell.classList.add("block");
-      } else {
-        const key = r + "," + c;
-        if (numbers[key]) {
-          const n = document.createElement("span");
-          n.className = "num"; n.textContent = numbers[key] + arrows[key];
-          cell.appendChild(n);
-        }
-        const input = document.createElement("input");
-        input.readOnly = true;                 // telefonun kendi klavyesi açılmasın
-        input.autocomplete = "off";
-        inputs[key] = input; cellDivs[key] = cell;
-        input.addEventListener("click", () => select(r, c, true));
-        input.addEventListener("keydown", (ev) => {
-          if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-          cur = { r, c };
-          const k = ev.key;
-          if (/^[a-zA-Z]$/.test(k)) { ev.preventDefault(); typeLetter(k.toUpperCase()); }
-          else if (k === "Backspace") { ev.preventDefault(); backspace(); }
-          else if (k === "Delete") { ev.preventDefault(); deleteHere(); }
-          else if (k === " ") { ev.preventDefault(); toggleDir(); }
-          else if (k.startsWith("Arrow")) { ev.preventDefault(); arrow(k); }
-        });
-        cell.appendChild(input);
-      }
-      gridEl.appendChild(cell);
+  gridEl.style.gridTemplateColumns = `repeat(${W}, 44px)`;
+  for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
+    const cell = el("div", "cell");
+    if (solution[r][c] === null) cell.classList.add("block");
+    else {
+      const key = r + "," + c;
+      if (nums[key]) cell.appendChild(el("span", "num", nums[key] + arrows[key]));
+      const input = document.createElement("input");
+      input.readOnly = true; input.autocomplete = "off";
+      inputs[key] = input; cellDivs[key] = cell;
+      input.addEventListener("click", () => { const was = wide; wide = false; updWide(); select(r, c, !was); });
+      input.addEventListener("keydown", (ev) => {
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+        cur = { r, c }; const k = ev.key;
+        if (/^[a-zA-Z]$/.test(k)) { ev.preventDefault(); typeLetter(k.toUpperCase()); }
+        else if (k === "Backspace") { ev.preventDefault(); backspace(); }
+        else if (k === "Delete") { ev.preventDefault(); const kk = keyOf(r, c); if (!isLocked(kk)) setCell(kk, ""); }
+        else if (k === " ") { ev.preventDefault(); toggleDir(); }
+        else if (k.startsWith("Arrow")) { ev.preventDefault(); arrow(k); }
+      });
+      cell.appendChild(input);
     }
+    gridEl.appendChild(cell);
   }
-  $("across-list").innerHTML = "";
-  $("down-list").innerHTML = "";
-  for (const e of p.entries) {
-    const li = document.createElement("li");
-    li.textContent = e.number + ". " + e.turkish + " (" + e.length + " harf)" + (e.filler ? " ↺" : "");
-    li.addEventListener("click", () => { dir = e.direction; select(e.row, e.col, false); });
-    $(e.direction + "-list").appendChild(li);
-    e.li = li;
-  }
-  $("result").textContent = "";
-  $("kb").style.display = "";
   lastTarget = null; consSet = [];
-  const e0 = p.entries.find((x) => !x.filler) || p.entries[0];
-  dir = e0.direction;
-  select(e0.row, e0.col, false);
+  updateBar();
+  const e0 = p.entries[0]; dir = e0.direction; select(e0.row, e0.col, false);
 }
-
-// ---------- Yardımcılar ----------
 const keyOf = (r, c) => r + "," + c;
-function solAt(key) { const [r, c] = key.split(",").map(Number); return solution[r][c]; }
+const solAt = (k) => { const [r, c] = k.split(",").map(Number); return solution[r][c]; };
 function cellsOf(e) {
-  const dr = e.direction === "down" ? 1 : 0, dc = e.direction === "across" ? 1 : 0;
-  const keys = [];
-  for (let i = 0; i < e.length; i++) keys.push(keyOf(e.row + dr * i, e.col + dc * i));
-  return keys;
+  const dr = e.direction === "down" ? 1 : 0, dc = e.direction === "across" ? 1 : 0, ks = [];
+  for (let i = 0; i < e.length; i++) ks.push(keyOf(e.row + dr * i, e.col + dc * i));
+  return ks;
 }
-function isLocked(key) { return inputs[key].dataset.locked === "1"; }
-function isPrefilled(key) {
-  const v = inputs[key].value;
-  return isLocked(key) || (v !== "" && v === solAt(key));
-}
-function setCell(key, v) {
-  const inp = inputs[key];
-  inp.value = v;
-  inp.classList.remove("wrong");
-}
+const isLocked = (k) => inputs[k].dataset.locked === "1";
+const isPrefilled = (k) => isLocked(k) || (inputs[k].value !== "" && inputs[k].value === solAt(k));
+function setCell(k, v) { inputs[k].value = v; inputs[k].classList.remove("wrong"); }
 function entryAt(r, c, d) {
-  return PUZZLE.entries.find((e) => {
-    if (e.direction !== d) return false;
-    if (d === "across") return e.row === r && c >= e.col && c < e.col + e.length;
-    return e.col === c && r >= e.row && r < e.row + e.length;
-  });
+  return PUZZLE.entries.find((e) => e.direction === d && (d === "across"
+    ? e.row === r && c >= e.col && c < e.col + e.length
+    : e.col === c && r >= e.row && r < e.row + e.length));
 }
-function otherDir() { return dir === "across" ? "down" : "across"; }
+const otherDir = () => (dir === "across" ? "down" : "across");
 function select(r, c, toggle) {
-  if (toggle && cur && cur.r === r && cur.c === c) {
-    if (entryAt(r, c, otherDir())) dir = otherDir();
-  } else if (!entryAt(r, c, dir)) {
-    dir = otherDir();
-  }
-  cur = { r, c };
-  highlight();
+  if (toggle && cur && cur.r === r && cur.c === c) { if (entryAt(r, c, otherDir())) dir = otherDir(); }
+  else if (!entryAt(r, c, dir)) dir = otherDir();
+  cur = { r, c }; highlight();
   inputs[keyOf(r, c)].focus({ preventScroll: true });
 }
-function goTo(keys, idx) {
-  const [r, c] = keys[idx].split(",").map(Number);
-  select(r, c, false);
-}
+function goTo(keys, i) { const [r, c] = keys[i].split(",").map(Number); select(r, c, false); }
 function highlight() {
   for (const k in cellDivs) cellDivs[k].classList.remove("active", "current");
-  const e = entryAt(cur.r, cur.c, dir);
-  if (!e) return;
+  const e = entryAt(cur.r, cur.c, dir); if (!e) return;
   for (const k of cellsOf(e)) cellDivs[k].classList.add("active");
   cellDivs[keyOf(cur.r, cur.c)].classList.add("current");
-  $("current-clue").textContent =
-    e.number + (e.direction === "across" ? " Soldan sağa" : " Yukarıdan aşağı") + ": " + e.turkish + " (" + e.length + " harf)";
-  updateKeyboard();
+  $("clue").textContent = e.number + (e.direction === "across" ? "→ " : "↓ ") + e.turkish + " (" + e.length + " harf)";
+  updateKeyboard(); cam();
 }
+
+// ---------- Kamera: kelimeye yakınlaş / tek açıdan gör ----------
+let wide = false;
+function updWide() { $("bwide").textContent = wide ? "Yakın" : "Geniş"; }
+$("bwide").addEventListener("click", () => { wide = !wide; updWide(); cam(); });
+function cam() {
+  if (!PUZZLE) return;
+  const wr = $("gw"), W = wr.clientWidth, H = wr.clientHeight;
+  const gw = PUZZLE.width * STEP - 4, gh = PUZZLE.height * STEP - 4;
+  const fit = Math.min(W / gw, H / gh, 1.3);
+  let s = fit, x = (W - gw * s) / 2, y = (H - gh * s) / 2;
+  const e = cur && entryAt(cur.r, cur.c, dir);
+  if (store.set.zoom && !wide && e) {
+    const bw = (e.direction === "across" ? e.length : 1) * STEP - 4, bh = (e.direction === "down" ? e.length : 1) * STEP - 4;
+    const cx = e.col * STEP + bw / 2, cy = e.row * STEP + bh / 2;
+    s = Math.max(fit, Math.min(W * 0.88 / bw, H * 0.88 / bh, 2.4));
+    x = W / 2 - cx * s; y = H / 2 - cy * s;
+  }
+  gridEl.style.transform = `translate(${x}px,${y}px) scale(${s})`;
+}
+window.addEventListener("resize", cam);
 
 // ---------- Yön tuşları, boşluk ----------
 function arrow(k) {
@@ -400,91 +417,52 @@ function arrow(k) {
   if (!d || !cur) return;
   let r = cur.r + d[0], c = cur.c + d[1];
   while (r >= 0 && c >= 0 && r < PUZZLE.height && c < PUZZLE.width) {
-    if (inputs[keyOf(r, c)]) {
-      dir = d[0] !== 0 ? "down" : "across";
-      select(r, c, false);
-      return;
-    }
+    if (inputs[keyOf(r, c)]) { dir = d[0] ? "down" : "across"; select(r, c, false); return; }
     r += d[0]; c += d[1];
   }
 }
 function toggleDir() {
-  if (!cur) return;
-  if (entryAt(cur.r, cur.c, "across") && entryAt(cur.r, cur.c, "down")) {
-    dir = otherDir();
-    highlight();
-  }
+  if (cur && entryAt(cur.r, cur.c, "across") && entryAt(cur.r, cur.c, "down")) { dir = otherDir(); highlight(); }
 }
 
 // ---------- Akıllı yazma ----------
 function typeLetter(ch) {
   if (!PUZZLE || !cur || finished) return;
-  const e = entryAt(cur.r, cur.c, dir);
-  if (!e) return;
-  const keys = cellsOf(e);
-  const i = keys.indexOf(keyOf(cur.r, cur.c));
-  if (i < 0) return;
-
-  let target = i;
+  const e = entryAt(cur.r, cur.c, dir); if (!e) return;
+  const keys = cellsOf(e), i = keys.indexOf(keyOf(cur.r, cur.c)); if (i < 0) return;
+  let t = i;
   if (isPrefilled(keys[i])) {
-    if (inputs[keys[i]].value === ch) {                 // Senaryo A
-      goTo(keys, Math.min(i + 1, keys.length - 1));
-      return;
-    }
-    target = -1;                                         // Senaryo B
-    for (let j = i + 1; j < keys.length; j++) {
-      if (!isPrefilled(keys[j])) { target = j; break; }
-    }
-    if (target < 0) return;
+    if (inputs[keys[i]].value === ch) { goTo(keys, Math.min(i + 1, keys.length - 1)); return; }
+    t = -1;
+    for (let j = i + 1; j < keys.length; j++) if (!isPrefilled(keys[j])) { t = j; break; }
+    if (t < 0) return;
   }
-
-  setCell(keys[target], ch);
-  goTo(keys, Math.min(target + 1, keys.length - 1));
-
-  const [r, c] = keys[target].split(",").map(Number);
+  setCell(keys[t], ch); sfx("tick");
+  const [r, c] = keys[t].split(",").map(Number);
   const cross = entryAt(r, c, e.direction === "across" ? "down" : "across");
-  if (cross) checkWord(cross);
-  if (checkWord(e)) goNext(e);
+  const crossOk = cross ? checkWord(cross) : false;
+  const ok = checkWord(e);
+  if (PUZZLE.entries.every((x) => x.done)) { allDone(); return; }
+  if (ok) goNext(e);
+  else goTo(keys, Math.min(t + 1, keys.length - 1));
 }
 function backspace() {
   if (!PUZZLE || !cur || finished) return;
-  const e = entryAt(cur.r, cur.c, dir);
-  if (!e) return;
-  const keys = cellsOf(e);
-  const i = keys.indexOf(keyOf(cur.r, cur.c));
-  if (i < 0) return;
-  if (!isLocked(keys[i]) && inputs[keys[i]].value !== "") {
-    setCell(keys[i], "");
-    return;
-  }
-  for (let j = i - 1; j >= 0; j--) {
-    if (!isLocked(keys[j])) {
-      goTo(keys, j);
-      setCell(keys[j], "");
-      return;
-    }
-  }
+  const e = entryAt(cur.r, cur.c, dir); if (!e) return;
+  const keys = cellsOf(e), i = keys.indexOf(keyOf(cur.r, cur.c)); if (i < 0) return;
+  if (!isLocked(keys[i]) && inputs[keys[i]].value !== "") { setCell(keys[i], ""); return; }
+  for (let j = i - 1; j >= 0; j--) if (!isLocked(keys[j])) { goTo(keys, j); setCell(keys[j], ""); return; }
 }
-function deleteHere() {
-  if (!PUZZLE || !cur || finished) return;
-  const k = keyOf(cur.r, cur.c);
-  if (!isLocked(k)) setCell(k, "");
-}
-
-// ---------- Kelime doğrulama ----------
 function checkWord(e) {
   if (e.done) return true;
   const keys = cellsOf(e);
   if (keys.some((k) => inputs[k].value === "")) return false;
-  const ok = keys.every((k, i) => inputs[k].value === e.answer[i]);
-  if (ok) {
-    buzz(true);
-    e.done = true;
-    for (const k of keys) {
-      inputs[k].dataset.locked = "1";
-      inputs[k].classList.remove("wrong");
-      inputs[k].classList.add("right");
-    }
+  if (keys.every((k, i) => inputs[k].value === e.answer[i])) {
+    e.done = true; combo++; buzz(true); updateBar();
+    keys.forEach((k, i) => {
+      inputs[k].dataset.locked = "1"; inputs[k].classList.remove("wrong"); inputs[k].classList.add("right");
+      setTimeout(() => { const d = cellDivs[k]; if (d) { d.classList.add("pop"); setTimeout(() => d.classList.remove("pop"), 450); } }, i * 55);
+    });
     for (const k of keys) {
       const [r, c] = k.split(",").map(Number);
       const o = entryAt(r, c, e.direction === "across" ? "down" : "across");
@@ -492,306 +470,137 @@ function checkWord(e) {
     }
     return true;
   }
-  buzz(false);
-  keys.forEach((k, i) => {
-    if (!isLocked(k)) inputs[k].classList.toggle("wrong", inputs[k].value !== e.answer[i]);
-  });
+  e.wrong = true; combo = 0; buzz(false); updateBar();
+  keys.forEach((k, i) => { if (!isLocked(k)) inputs[k].classList.toggle("wrong", inputs[k].value !== e.answer[i]); });
   return false;
 }
 function goNext(e) {
-  const same = PUZZLE.entries.filter((x) => x.direction === e.direction);
-  const other = PUZZLE.entries.filter((x) => x.direction !== e.direction);
+  const same = PUZZLE.entries.filter((x) => x.direction === e.direction), other = PUZZLE.entries.filter((x) => x.direction !== e.direction);
   const idx = same.indexOf(e);
-  const ordered = [...same.slice(idx + 1), ...same.slice(0, idx)];
-  const nxt = ordered.find((x) => !x.done) || other.find((x) => !x.done);
-  if (!nxt) { finishPuzzle(false); return; }          // hepsi doğru: otomatik bitir ve kaydet
+  const nxt = [...same.slice(idx + 1), ...same.slice(0, idx)].find((x) => !x.done) || other.find((x) => !x.done);
+  if (!nxt) { allDone(); return; }
   dir = nxt.direction;
-  const keys = cellsOf(nxt);
-  let start = keys.findIndex((k) => !isPrefilled(k));
-  if (start < 0) start = 0;
-  goTo(keys, start);
+  const keys = cellsOf(nxt); let s = keys.findIndex((k) => !isPrefilled(k)); if (s < 0) s = 0;
+  goTo(keys, s);
+}
+function allDone() {
+  finish("auto");
+  $("clue").textContent = "🎉 Harika!";
+  wide = true; updWide(); cam();                      // tüm tahta görünsün
+  for (const k in cellDivs) {
+    const [r, c] = k.split(",").map(Number), d = cellDivs[k];
+    d.classList.remove("active", "current");
+    d.style.animationDelay = (r + c) * 70 + "ms";     // sol üst köşeden başlayan dalga
+    d.classList.add("won");
+  }
+  let maxRC = 0; for (const k in cellDivs) { const [r, c] = k.split(",").map(Number); maxRC = Math.max(maxRC, r + c); }
+  nextT = setTimeout(showResult, maxRC * 70 + 2300);
+}
+function showResult() {
+  if (!PUZZLE || !finished) return;
+  const box = $("resl"); box.innerHTML = "";
+  const clean = PUZZLE.entries.filter((e) => !e.wrong), bad = PUZZLE.entries.filter((e) => e.wrong);
+  const sec = (title, cls, list) => {
+    const h = el("h3", cls, title + " (" + list.length + ")"); box.appendChild(h);
+    if (!list.length) box.appendChild(el("div", "", "—"));
+    for (const e of list) { const d = el("div"); d.appendChild(el("b", cls, e.answer.toLowerCase())); d.appendChild(document.createTextNode(e.turkish)); box.appendChild(d); }
+  };
+  sec("Hatasız bildiklerin", "g", clean);
+  sec("Yanlış yaptıkların", "r", bad);
+  $("resm").classList.add("on");
+}
+$("resnext").addEventListener("click", () => { $("resm").classList.remove("on"); newPuzzle(); });
+$("resclose").addEventListener("click", () => $("resm").classList.remove("on"));
+
+// ---------- Sesli harfleri aç, cevapları göster ----------
+$("bvow").addEventListener("click", () => {
+  if (!PUZZLE || finished) return;
+  for (const k in inputs) if ("AEIOU".includes(solAt(k)) && !isLocked(k)) setCell(k, solAt(k));
+  PUZZLE.entries.forEach(checkWord);
+  if (PUZZLE.entries.every((x) => x.done)) allDone(); else { updateKeyboard(); }
+});
+$("breveal").addEventListener("click", () => {
+  if (!PUZZLE || finished) return;
+  revealed = true;
+  for (const k in inputs) if (!isLocked(k)) { setCell(k, solAt(k)); inputs[k].dataset.locked = "1"; inputs[k].classList.add("right"); }
+  finish("reveal");
+  $("clue").textContent = "Cevaplar gösterildi. Sonraki bulmaca için ⟳ düğmesine bas.";
+});
+
+// ---------- Skor kaydı ----------
+function finish(mode) {
+  if (!PUZZLE || finished) return;
+  finished = true;
+  for (const e of PUZZLE.entries) {
+    let r = null;
+    if (e.done) r = !e.wrong; else if (mode === "reveal") r = false;
+    if (r === null) continue;
+    const w = Object.assign({ streak: 0, correct: 0, wrong: 0 }, store.words[e.id]);
+    w.streak = r ? w.streak + 1 : 0;
+    if (r) w.correct++; else w.wrong++;
+    store.words[e.id] = w;
+  }
+  persist(); updateBar();
 }
 
 // ---------- Ekran klavyesi: 5 sesli sabit + 3 değişken sessiz ----------
-const VOWELS = ["A", "E", "I", "O", "U"];
-const CONSONANTS = "BCDFGHJKLMNPQRSTVWXYZ".split("");
+const VOWELS = ["A", "E", "I", "O", "U"], CONS = "BCDFGHJKLMNPQRSTVWXYZ".split("");
 let lastTarget = null, consSet = [];
-
 function targetKey() {
   if (!cur || !PUZZLE) return null;
-  const e = entryAt(cur.r, cur.c, dir);
-  if (!e) return null;
-  const keys = cellsOf(e);
-  const i = keys.indexOf(keyOf(cur.r, cur.c));
-  for (let j = Math.max(i, 0); j < keys.length; j++) {
-    if (!isPrefilled(keys[j])) return keys[j];
-  }
+  const e = entryAt(cur.r, cur.c, dir); if (!e) return null;
+  const keys = cellsOf(e), i = keys.indexOf(keyOf(cur.r, cur.c));
+  for (let j = Math.max(i, 0); j < keys.length; j++) if (!isPrefilled(keys[j])) return keys[j];
   return null;
 }
 function updateKeyboard() {
-  const kb = $("kb");
   const t = targetKey();
-  if (t !== lastTarget || consSet.length === 0) {
+  if (t !== lastTarget || !consSet.length) {
     lastTarget = t;
-    const need = t ? solAt(t) : null;
-    const pool = shuffle(CONSONANTS.filter((x) => x !== need));
-    const set = (need && !VOWELS.includes(need)) ? [need, pool[0], pool[1]] : [pool[0], pool[1], pool[2]];
-    consSet = shuffle(set);
+    const need = t ? solAt(t) : null, pool2 = shuffle(CONS.filter((x) => x !== need));
+    consSet = shuffle(need && !VOWELS.includes(need) ? [need, pool2[0], pool2[1]] : [pool2[0], pool2[1], pool2[2]]);
   }
-  kb.innerHTML = "";
-  const mk = (label, cls, fn) => {
-    const b = document.createElement("button");
-    b.className = "key " + cls;
-    b.textContent = label;
-    b.addEventListener("pointerdown", (ev) => { ev.preventDefault(); fn(); });
-    return b;
-  };
-  const row1 = document.createElement("div"); row1.className = "row";
-  VOWELS.forEach((v) => row1.appendChild(mk(v, "", () => typeLetter(v))));
-  const row2 = document.createElement("div"); row2.className = "row";
-  row2.appendChild(mk("⇄", "ctl", () => toggleDir()));
-  consSet.forEach((c) => row2.appendChild(mk(c, "cons", () => typeLetter(c))));
-  row2.appendChild(mk("⌫", "ctl", () => { backspace(); updateKeyboard(); }));
-  kb.appendChild(row1);
-  kb.appendChild(row2);
+  const kb = $("kb"); kb.innerHTML = "";
+  const mk = (label, cls, fn) => { const b = el("button", "key " + cls, label); b.addEventListener("pointerdown", (ev) => { ev.preventDefault(); fn(); }); return b; };
+  const r1 = el("div", "row"), r2 = el("div", "row");
+  VOWELS.forEach((v) => r1.appendChild(mk(v, "", () => typeLetter(v))));
+  r2.appendChild(mk("⇄", "ctl", toggleDir));
+  consSet.forEach((c) => r2.appendChild(mk(c, "cons", () => typeLetter(c))));
+  r2.appendChild(mk("⌫", "ctl", () => { backspace(); updateKeyboard(); }));
+  kb.appendChild(r1); kb.appendChild(r2);
 }
 
-// ---------- Titreşim ve ses ----------
-let audioCtx = null;
-function buzz(ok) {
-  try { if (navigator.vibrate) navigator.vibrate(ok ? 40 : [30, 40, 30]); } catch (e) {}
+// ---------- Ses: seri arttıkça yükselen melodi ----------
+let ac = null, combo = 0;
+function tone(f, t0, d, type, v) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d);
+  o.connect(g); g.connect(ac.destination); o.start(t0); o.stop(t0 + d + 0.02);
+}
+function sfx(kind) {
+  if (!store.set.sound) return;
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.frequency.value = ok ? 880 : 200;
-    g.gain.value = 0.05;
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(); o.stop(audioCtx.currentTime + 0.12);
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === "suspended") ac.resume();
+    const t = ac.currentTime;
+    if (kind === "tick") tone(720, t, 0.04, "sine", 0.04);
+    else if (kind === "ok") {
+      const r = Math.pow(2, Math.min(combo - 1, 5) * 2 / 12);     // her doğru kelimede 2 yarım ton yukarı
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        tone(f * r, t + i * 0.065, 0.3, "triangle", 0.09);
+        tone(f * r * 2, t + i * 0.065, 0.16, "sine", 0.03);
+      });
+    } else { tone(220, t, 0.15, "triangle", 0.07); tone(165, t + 0.12, 0.22, "triangle", 0.07); }
   } catch (e) {}
 }
-
-// =====================================================
-// GÜNLÜK KELİME SİSTEMİ
-// =====================================================
-let todayWords = [], dayInfo = null, offline = false, busy = false, lastTry = 0;
-
-async function fetchDaily() {
-  const headers = { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" };
-  if (SUPABASE_ANON_KEY.startsWith("eyJ")) headers.Authorization = "Bearer " + SUPABASE_ANON_KEY;
-  const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/daily_words", { method: "POST", headers, body: "{}" });
-  if (!res.ok) throw new Error("Sunucu hatası " + res.status);
-  return await res.json();
-}
-async function loadToday() {
-  try {
-    const data = await fetchDaily();
-    if (data.error) throw new Error(data.error === "no_words" ? "Veritabanında kelime yok" : data.error);
-    skew = data.server_ms - Date.now();
-    saveJSON(CACHE_KEY, { data, skew });
-    return { data, fromCache: false };
-  } catch (e) {
-    const c = loadJSON(CACHE_KEY, null);
-    if (c && c.data && c.data.date === dateStr(Date.now() + c.skew)) {
-      skew = c.skew;
-      return { data: c.data, fromCache: true };
-    }
-    throw e;
-  }
+function buzz(ok) {
+  try { if (navigator.vibrate) navigator.vibrate(ok ? [25, 30, 25] : [30, 40, 30]); } catch (e) {}
+  sfx(ok ? "ok" : "bad");
 }
 
-function wstat(id) { return store.words[id] || { streak: 0, correct: 0, wrong: 0, lastDay: null }; }
-function isLearned(id) { return wstat(id).streak >= LEARNED_STREAK; }
-function target() { return Math.min(store.goal, todayWords.length); }
-function isGoalComplete() { return store.day.done.length >= target(); }
-
-// Günün hedefi kadar kelimeyi seç (bitenler sayılır, öğrenilmemişler önce)
-function fillPicked() {
-  const st = store.day, tgt = target();
-  const byId = new Set(todayWords.map((w) => w.id));
-  const doneSet = new Set(st.done);
-  let keep = st.picked.filter((id) => doneSet.has(id) && byId.has(id));
-  const open = st.picked.filter((id) => !doneSet.has(id) && byId.has(id));
-  keep = keep.concat(open.slice(0, Math.max(0, tgt - keep.length)));
-  if (keep.length < tgt) {
-    const have = new Set(keep);
-    const rest = todayWords.filter((w) => !have.has(w.id));
-    const ordered = shuffle(rest.filter((w) => !isLearned(w.id))).concat(shuffle(rest.filter((w) => isLearned(w.id))));
-    for (const w of ordered) { if (keep.length >= tgt) break; keep.push(w.id); }
-  }
-  st.picked = keep;
-  saveStore();
-}
-
-function updateTopUI() {
-  if (!dayInfo) return;
-  const tgt = target(), doneN = Math.min(store.day.done.length, tgt);
-  $("dayinfo").textContent = "Gün " + dayInfo.cycle_day + " / " + dayInfo.cycle_len + (offline ? "  (çevrimdışı)" : "");
-  $("pfill").style.width = (tgt ? (doneN / tgt) * 100 : 0) + "%";
-  let learned = 0;
-  for (const id in store.words) if (store.words[id].streak >= LEARNED_STREAK) learned++;
-  $("stats").textContent = "Bugün: " + doneN + " / " + tgt + "   |   Öğrenilen: " + learned + "   |   Çalışılan: " + Object.keys(store.words).length;
-  document.querySelectorAll(".goal").forEach((b) => b.classList.toggle("on", Number(b.dataset.g) === store.goal));
-}
-
-function showGoalComplete() {
-  $("current-clue").textContent = "🎉 Bugünkü hedef tamamlandı!";
-  $("result").textContent = (store.goal < 100
-    ? "Hedefi artırarak devam edebilirsin. "
-    : "") + "Yeni kelimeler gece 00:00'da gelecek.";
-  $("kb").style.display = "none";
-}
-
-function newPuzzle() {
-  if (!dayInfo) return;
-  if (todayWords.length < 3) { $("current-clue").textContent = "Bugün için yeterli kelime yok."; return; }
-  if (isGoalComplete()) { showGoalComplete(); return; }
-  const st = store.day, doneSet = new Set(st.done), pickSet = new Set(st.picked);
-  const open = todayWords.filter((w) => pickSet.has(w.id) && !doneSet.has(w.id));
-  const cands = shuffle(open.slice()).slice(0, CANDIDATES);
-  if (cands.length < MIN_FILL) {                       // az kaldıysa bitmiş kelimelerle tamamla (kayda girmez)
-    const extra = shuffle(todayWords.filter((w) => !cands.includes(w)));
-    for (const w of extra) {
-      if (cands.length >= MIN_FILL) break;
-      cands.push(Object.assign({}, w, { filler: true }));
-    }
-  }
-  render(generatePuzzle(cands, 15));
-}
-
-// Bulmacayı bitir ve ilerlemeyi kaydet. skip=true: sadece doğru bitenleri kaydet.
-function finishPuzzle(skip) {
-  if (!PUZZLE || finished) return;
-  finished = true;
-  const today = store.day.date;
-  let ok = 0, bad = 0;
-  for (const e of PUZZLE.entries) {
-    const typed = cellsOf(e).map((k) => inputs[k].value || "").join("");
-    const span = document.createElement("span");
-    span.className = "ans";
-    span.textContent = "→ " + e.answer.toLowerCase();
-    if (e.li) e.li.appendChild(span);
-    if (e.filler) continue;
-
-    let result;
-    if (e.done) result = true;
-    else if (skip) result = null;
-    else if (revealed) result = false;
-    else if (typed.length === 0) result = null;
-    else result = typed === e.answer;
-    if (result === null) continue;
-
-    const ws = Object.assign({ streak: 0, correct: 0, wrong: 0, lastDay: null }, store.words[e.id]);
-    if (ws.lastDay !== today) {                         // günün ilk denemesi seriyi belirler
-      ws.streak = result ? ws.streak + 1 : 0;
-      ws.lastDay = today;
-    }
-    if (result) ws.correct++; else ws.wrong++;
-    store.words[e.id] = ws;
-    if (result && !store.day.done.includes(e.id)) store.day.done.push(e.id);
-    if (result) ok++; else bad++;
-  }
-  saveStore();
-  $("kb").style.display = "none";
-  $("result").textContent = skip ? "" : "Doğru: " + ok + "   Yanlış/gösterilen: " + bad;
-  updateTopUI();
-  if (isGoalComplete()) showGoalComplete();
-  if (!skip && typeof maybeInterstitial === "function") maybeInterstitial();
-}
-
-// ---------- Gün başlatma / gece yarısı ----------
-async function startDay() {
-  const { data, fromCache } = await loadToday();
-  if (PUZZLE && !finished) finishPuzzle(true);          // açık bulmacada doğru bitenler eski güne işlenir
-  offline = fromCache;
-  dayInfo = data;
-  todayWords = data.words
-    .filter((w) => /^[A-Za-z]{3,12}$/.test(w.english.trim()))
-    .map((w) => ({ id: w.id, answer: w.english.trim().toUpperCase(), turkish: w.turkish }));
-  if (!store.day || store.day.date !== data.date) store.day = { date: data.date, picked: [], done: [] };
-  $("retry").style.display = "none";
-  fillPicked();
-  updateTopUI();
-  newPuzzle();
-}
-function startFirst() {
-  $("current-clue").textContent = "Yükleniyor...";
-  startDay().then(() => {
-    if (typeof initAds === "function") initAds();
-    if (typeof initPurchases === "function") initPurchases();
-  }).catch((err) => {
-    $("current-clue").textContent = "Bugünün kelimeleri yüklenemedi. İnternet bağlantınızı kontrol edin.";
-    $("result").textContent = "(" + err.message + ")";
-    $("retry").style.display = "";
-  });
-}
-async function checkNewDay() {
-  if (busy || Date.now() - lastTry < 15000) return;
-  lastTry = Date.now(); busy = true;
-  try { await startDay(); } catch (e) { /* internet yok: 15 sn sonra yeniden denenir */ } finally { busy = false; }
-}
-function tick() {
-  if (!dayInfo) return;
-  const s = Math.floor(msToMidnight() / 1000), p2 = (n) => String(n).padStart(2, "0");
-  $("countdown").textContent = "Yeni kelimeler: " + p2(Math.floor(s / 3600)) + ":" + p2(Math.floor((s % 3600) / 60)) + ":" + p2(s % 60);
-  if (dateStr(nowMs()) !== dayInfo.date) checkNewDay();
-}
-setInterval(tick, 1000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { lastTry = 0; tick(); } });
-
-// ---------- Düğmeler ----------
-$("retry").addEventListener("click", startFirst);
-document.querySelectorAll(".goal").forEach((b) => b.addEventListener("click", () => {
-  const g = Number(b.dataset.g);
-  if (!dayInfo || g === store.goal) return;
-  if (LOCKED_GOALS.includes(g) && !isPremium) { alert("Bu seçenek premium sürüme özeldir."); return; }
-  const wasComplete = isGoalComplete();
-  store.goal = g;
-  fillPicked();
-  updateTopUI();
-  if (wasComplete && !isGoalComplete()) newPuzzle();    // bitmiş günde hedef artınca devam et
-}));
-$("check").addEventListener("click", () => {
-  if (!PUZZLE) return;
-  for (const key in inputs) {
-    if (isLocked(key)) continue;
-    const v = inputs[key].value;
-    inputs[key].classList.toggle("wrong", v !== "" && v !== solAt(key));
-  }
-});
-$("finish").addEventListener("click", () => {
-  if (!PUZZLE || finished) return;
-  for (const key in inputs) {
-    const inp = inputs[key];
-    if (inp.value === "") continue;
-    inp.classList.remove("wrong", "right");
-    inp.classList.add(inp.value === solAt(key) ? "right" : "wrong");
-  }
-  finishPuzzle(false);
-});
-$("reveal").addEventListener("click", () => {
-  if (!PUZZLE || finished) return;
-  revealed = true;
-  for (const key in inputs) {
-    setCell(key, solAt(key));
-    inputs[key].dataset.locked = "1";
-    inputs[key].classList.add("right");
-  }
-  finishPuzzle(false);
-});
-$("newpuzzle").addEventListener("click", () => {
-  if (PUZZLE && !finished) {
-    if (!confirm("Doğru bildiğin kelimeler kaydedilir, tamamlanmayanlar geçilir. Devam edilsin mi?")) return;
-    finishPuzzle(true);
-  }
-  newPuzzle();
-});
-$("resetall").addEventListener("click", () => {
-  if (!confirm("Bu cihazdaki tüm ilerlemen silinecek. Emin misin?")) return;
-  try { localStorage.removeItem(STORE_KEY); } catch (e) {}
-  location.reload();
-});
-
-startFirst();
+applyTheme();
+home();
 </script>
 </body>
 </html>
