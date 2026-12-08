@@ -20,7 +20,7 @@ button.on{background:var(--cur);color:#000;box-shadow:0 3px 0 #c9a93a}
 h1{text-align:center;margin:10px 0}
 .msg{text-align:center;color:var(--sub);min-height:22px}
 #levels,#plist{display:grid;gap:12px;max-width:520px;width:100%;margin:10px auto}
-#levels{grid-template-columns:1fr 1fr}
+#levels{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
 #plist{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
 #levels button,#plist button{padding:18px 8px;font-size:20px;font-weight:900;margin:0}
 #levels small,#plist small{display:block;font-size:11px;font-weight:normal;opacity:.8;margin-top:4px}
@@ -80,7 +80,7 @@ h1{text-align:center;margin:10px 0}
 <div id="game" class="scr" style="padding-bottom:0">
   <div class="bar">
     <button class="sm" id="gback">←</button>
-    <button class="sm goal" data-g="20">20</button><button class="sm goal" data-g="50">50</button><button class="sm goal" data-g="100">100</button>
+    
     <button class="sm" id="bvow">Sesli aç</button>
     <button class="sm" id="bwide">Geniş</button>
     <button class="sm" id="breveal">Cevap</button>
@@ -179,90 +179,108 @@ async function rpc(fn, args, ck) {
   } catch (e) { const c = load(ck, null); if (c) return c; throw e; }
 }
 
-// ---------- Level ve bölüm seçimi ----------
-let counts = {}, lvl = "", lvlName = "", part = 1, words = [], pool = [];
+// ---------- Yol: 206 level, 52 ünite (frekans sırası) ----------
+const LW = 28, UL = 4, TARGET = 11, BOSS_N = 15, MASTER = 2;
+store.lv = store.lv || {}; store.lvs = store.lvs || {}; store.boss = store.boss || {};
+let maxSeq = 0, U = 1, unitWords = [], G = null, gdone = false;
+const lvCount = (L) => Math.max(0, Math.min(LW, maxSeq - (L - 1) * LW));
+const nLevels = () => Math.ceil(maxSeq / LW);
+const nUnits = () => Math.ceil(nLevels() / UL);
+const rounds = (L) => (lvCount(L) <= 14 ? 2 : 3);
+const lvDone = (L) => (store.lv[L] || 0) >= rounds(L);
+const unitLevels = (u) => { const a = []; for (let L = (u - 1) * UL + 1; L <= Math.min(u * UL, nLevels()); L++) a.push(L); return a; };
+const levelWords = (L) => unitWords.filter((w) => w.seq > (L - 1) * LW && w.seq <= L * LW);
+
 async function home() {
   show("home");
-  try { counts = await rpc("level_info", {}, "kb_li"); $("homemsg").textContent = ""; }
-  catch (e) { $("homemsg").textContent = "Yüklenemedi: " + e.message; }
+  try { maxSeq = (await rpc("path_info", {}, "kb_pi")).max_seq; $("homemsg").textContent = ""; }
+  catch (e) { $("homemsg").textContent = "Yüklenemedi: " + e.message; return; }
   const box = $("levels"); box.innerHTML = "";
-  for (const [code, name] of LEVELS) {
-    const n = counts[code] || 0;
-    const b = el("button", n ? "" : "empty", name);
-    b.appendChild(el("small", "", n ? n + " kelime" : "Yakında"));
-    b.addEventListener("click", () => openLevel(code, name));
+  for (let u = 1; u <= nUnits(); u++) {
+    const ls = unitLevels(u), d = ls.filter(lvDone).length;
+    const b = el("button", d === ls.length ? "on" : "", "Ünite " + u);
+    b.appendChild(el("small", "", d + "/" + ls.length + " level"));
+    b.addEventListener("click", () => openUnit(u));
     box.appendChild(b);
   }
 }
-function openLevel(code, name) {
-  const n = counts[code] || 0;
-  if (!n) { $("homemsg").textContent = name + " için henüz kelime eklenmedi."; return; }
-  lvl = code; lvlName = name;
-  $("ptitle").textContent = name; $("pmsg").textContent = "Bir bölüm seç (her bölüm 100 kelime)";
-  const box = $("plist"); box.innerHTML = "";
-  for (let p = 1; p <= Math.ceil(n / 100); p++) {
-    const b = el("button", "", String(p));
-    b.appendChild(el("small", "", Math.min(100, n - (p - 1) * 100) + " kelime"));
-    b.addEventListener("click", () => openPart(p));
-    box.appendChild(b);
+async function openUnit(u) {
+  U = u; $("homemsg").textContent = "Yükleniyor...";
+  try {
+    const d = await rpc("unit_words", { lo: (u - 1) * LW * UL + 1, hi: u * LW * UL }, "kb_uw_" + u);
+    unitWords = d.filter((w) => /^[A-Za-z]{2,16}$/.test(w.english.trim()))
+      .map((w) => ({ id: w.id, seq: w.seq, answer: w.english.trim().toUpperCase(), turkish: w.turkish }));
+  } catch (e) { $("homemsg").textContent = "Yüklenemedi: " + e.message; return; }
+  $("homemsg").textContent = ""; unitMenu();
+}
+function unitMenu() {
+  $("ptitle").textContent = "Ünite " + U; $("pmsg").textContent = "Levelleri sırayla aç, sonunda ustalık bulmacası";
+  const box = $("plist"); box.innerHTML = ""; const ls = unitLevels(U);
+  for (const L of ls) {
+    const open = L === 1 || lvDone(L - 1), b = el("button", lvDone(L) ? "on" : "", "Level " + L);
+    b.appendChild(el("small", "", open ? Math.min(store.lv[L] || 0, rounds(L)) + "/" + rounds(L) + " tur" : "🔒"));
+    b.disabled = !open; b.addEventListener("click", () => startLevel(L)); box.appendChild(b);
   }
+  const all = ls.every(lvDone), bb = el("button", store.boss[U] ? "on" : "", "⭐ Ustalık");
+  bb.appendChild(el("small", "", all ? (store.boss[U] ? "tamam" : BOSS_N + " soru") : "🔒"));
+  bb.disabled = !all; bb.addEventListener("click", () => { G = { kind: "boss" }; startGame(); }); box.appendChild(bb);
   show("parts");
 }
 $("pback").addEventListener("click", home);
-async function openPart(p) {
-  part = p; $("pmsg").textContent = "Yükleniyor...";
-  try {
-    const d = await rpc("level_words", { lvl, part: p }, "kb_lw_" + lvl + "_" + p);
-    words = d.filter((w) => /^[A-Za-z]{3,12}$/.test(w.english.trim()))
-      .map((w) => ({ id: w.id, answer: w.english.trim().toUpperCase(), turkish: w.turkish }));
-  } catch (e) { $("pmsg").textContent = "Yüklenemedi: " + e.message; return; }
-  $("pmsg").textContent = "";
-  if (words.length < 2) { $("pmsg").textContent = "Bu bölümde yeterli kelime yok."; return; }
+function startLevel(L) {
+  G = { kind: "level", L }; const ws = levelWords(L);
+  if (ws.length < 2) return;
   if (!store.set.info) { startGame(); return; }
-  $("infot").textContent = lvlName + " – Bölüm " + p;
+  $("infot").textContent = "Level " + L;
   const box = $("infol"); box.innerHTML = "";
-  for (const w of words) { const d = el("div"); d.appendChild(el("b", "", w.answer.toLowerCase())); d.appendChild(document.createTextNode(w.turkish)); box.appendChild(d); }
+  for (const w of ws) { const d = el("div"); d.appendChild(el("b", "", w.answer.toLowerCase())); d.appendChild(document.createTextNode(w.turkish)); box.appendChild(d); }
   $("infom").classList.add("on");
 }
 $("infostart").addEventListener("click", () => { $("infom").classList.remove("on"); startGame(); });
 $("infohide").addEventListener("click", () => { store.set.info = false; persist(); $("infom").classList.remove("on"); startGame(); });
-
-// ---------- Havuz: 20 / 50 / 100 kelime, sürekli döner ----------
-function ensurePool() {
-  const k = lvl + "-" + part + "-" + store.n, ids = new Set(words.map((w) => w.id));
-  let p = (store.pools[k] || []).filter((i) => ids.has(i));
-  const n = Math.min(store.n, words.length);
-  if (p.length < n) {
-    const have = new Set(p);
-    const rest = shuffle(words.filter((w) => !have.has(w.id)));
-    rest.sort((a, b) => (st(a.id).streak >= LEARNED) - (st(b.id).streak >= LEARNED));
-    for (const w of rest) { if (p.length >= n) break; p.push(w.id); }
-  }
-  store.pools[k] = p; persist(); pool = p;
-}
-function startGame() {
-  show("game"); ensurePool(); updateBar(); newPuzzle();
-}
+function startGame() { gdone = false; show("game"); updateBar(); newPuzzle(); }
 function updateBar() {
-  document.querySelectorAll(".goal").forEach((b) => b.classList.toggle("on", Number(b.dataset.g) === store.n));
-  const learned = pool.filter((i) => st(i).streak >= LEARNED).length;
-  $("stat").textContent = lvlName + " " + part + "  |  Havuz: " + pool.length + "  |  Öğrenilen: " + learned + "  |  Seri: " + combo;
+  if (!G) return;
+  const W = G.kind === "boss" ? unitWords : levelWords(G.L), l = W.filter((w) => st(w.id).streak >= MASTER).length;
+  $("stat").textContent = (G.kind === "boss" ? "Ünite " + U + " Ustalık" : "Level " + G.L + " · Tur " + Math.min((store.lv[G.L] || 0) + 1, rounds(G.L)) + "/" + rounds(G.L))
+    + "  |  Öğrenilen: " + l + "/" + W.length + "  |  Seri: " + combo;
 }
-document.querySelectorAll(".goal").forEach((b) => b.addEventListener("click", () => {
-  const g = Number(b.dataset.g); if (g === store.n) return;
-  store.n = g; if (PUZZLE && !finished) finish("skip");
-  ensurePool(); updateBar(); newPuzzle();
-}));
-$("gback").addEventListener("click", () => { if (PUZZLE && !finished) finish("skip"); PUZZLE = null; show("parts"); });
+$("gback").addEventListener("click", () => { if (PUZZLE && !finished) finish("skip"); PUZZLE = null; unitMenu(); });
 $("bnext").addEventListener("click", () => { if (PUZZLE && !finished) finish("skip"); newPuzzle(); });
 
+// ---------- Kelime seçimi ----------
+const hard = (id) => { const w = st(id); return w.streak * 3 - w.wrong + Math.random() * 4; };
+function pickBoss() {
+  const c = unitWords.slice().sort((a, b) => hard(a.id) - hard(b.id)).slice(0, BOSS_N + 7);
+  return { c, T: BOSS_N, n: BOSS_N };
+}
+function pickLevel() {
+  const L = G.L, W = levelWords(L), S = (store.lvs[L] = store.lvs[L] || { asked: [] });
+  const left = Math.max(1, rounds(L) - (store.lv[L] || 0)), asked = new Set(S.asked);
+  const un = shuffle(W.filter((w) => !asked.has(w.id)));
+  const c = un.slice(0, Math.min(TARGET, Math.ceil(un.length / left))), have = new Set(c.map((w) => w.id));
+  const start = (L - 1) * LW;                                 // gölge tekrar: önceki levellerde zorlanılanlar (Level 1 hariç)
+  const sh = L === 1 ? [] : shuffle(Object.entries(store.words)
+    .filter(([id, w]) => w.t && w.s <= start && w.wrong > 0 && w.streak < MASTER)
+    .map(([id, w]) => ({ id: Number(id), seq: w.s, answer: w.a, turkish: w.t })));
+  for (const w of sh) { if (c.length >= TARGET) break; c.push(w); have.add(w.id); }
+  const rep = W.filter((w) => !have.has(w.id)).sort((a, b) => (asked.has(b.id) - asked.has(a.id)) || (hard(a.id) - hard(b.id)));
+  while (c.length < TARGET && rep.length) { const w = rep.shift(); c.push(w); }
+  return { c: c.concat(rep.slice(0, 5)), T: Math.min(TARGET, c.length), n: c.length };
+}
 function newPuzzle() {
   clearTimeout(nextT); wide = false; updWide(); $("resm").classList.remove("on");
-  const byId = new Map(words.map((w) => [w.id, w]));
-  const c = pool.map((i) => byId.get(i)).filter(Boolean)
-    .map((w) => ({ w, k: st(w.id).streak * 2 + Math.random() * 5 }))
-    .sort((a, b) => a.k - b.k).slice(0, CAND).map((x) => x.w);
-  render(generatePuzzle(c, 15));
+  const s = G.kind === "boss" ? pickBoss() : pickLevel();
+  render(generatePuzzle(s.c, 16, s.T, s.n));
+}
+function completeRound() {
+  if (G.kind === "boss") { store.boss[U] = true; gdone = true; }
+  else {
+    const S = store.lvs[G.L], a = (G.L - 1) * LW;
+    PUZZLE.entries.forEach((e) => { if (e.seq > a && e.seq <= a + LW && !S.asked.includes(e.id)) S.asked.push(e.id); });
+    store.lv[G.L] = (store.lv[G.L] || 0) + 1; gdone = store.lv[G.L] >= rounds(G.L);
+  }
+  persist(); updateBar();
 }
 
 // ---------- Bulmaca üretici ----------
@@ -286,12 +304,14 @@ function placeWord(g, w, r, c, dir) {
   for (let i = 0; i < w.answer.length; i++) { g.cells[r + dr * i][c + dc * i] = w.answer[i]; g.owner[r + dr * i][c + dc * i] |= bit; }
   g.placed.push({ w, row: r, col: c, dir });
 }
-function generatePuzzle(cands, size) {
+function generatePuzzle(cands, size, T, nPrim) {
   let best = null;
-  for (let t = 0; t < 40; t++) {
+  for (let t = 0; t < 60; t++) {
     const g = { size, cells: Array.from({ length: size }, () => Array(size).fill(null)), owner: Array.from({ length: size }, () => Array(size).fill(0)), placed: [] };
-    const order = cands.map((w) => ({ w, k: w.answer.length + Math.random() * 4 })).sort((a, b) => b.k - a.k).map((x) => x.w);
+    const srt = (a) => a.map((w) => ({ w, k: w.answer.length + Math.random() * 4 })).sort((a, b) => b.k - a.k).map((x) => x.w);
+    const order = srt(cands.slice(0, nPrim)).concat(srt(cands.slice(nPrim)));
     for (const w of order) {
+      if (g.placed.length >= T) break;
       const a = w.answer;
       if (!g.placed.length) { placeWord(g, w, Math.floor(size / 2), Math.floor((size - a.length) / 2), "across"); continue; }
       let bi = 0, opts = [];
@@ -302,13 +322,13 @@ function generatePuzzle(cands, size) {
       if (opts.length) { const [r, c, d] = opts[Math.floor(Math.random() * opts.length)]; placeWord(g, w, r, c, d); }
     }
     if (!best || g.placed.length > best.length) best = g.placed;
-    if (best.length >= Math.min(cands.length, 14)) break;
+    if (best.length >= T) break;
   }
   const L = (p) => p.w.answer.length;
   const minR = Math.min(...best.map((p) => p.row)), minC = Math.min(...best.map((p) => p.col));
   const maxR = Math.max(...best.map((p) => p.row + (p.dir === "down" ? L(p) - 1 : 0)));
   const maxC = Math.max(...best.map((p) => p.col + (p.dir === "across" ? L(p) - 1 : 0)));
-  const entries = best.map((p) => ({ id: p.w.id, answer: p.w.answer, turkish: p.w.turkish, row: p.row - minR, col: p.col - minC, direction: p.dir, length: L(p) }));
+  const entries = best.map((p) => ({ id: p.w.id, seq: p.w.seq, answer: p.w.answer, turkish: p.w.turkish, row: p.row - minR, col: p.col - minC, direction: p.dir, length: L(p) }));
   const starts = [...new Set(entries.map((e) => e.row * 100 + e.col))].sort((a, b) => a - b);
   entries.forEach((e) => (e.number = starts.indexOf(e.row * 100 + e.col) + 1));
   entries.sort((a, b) => a.number - b.number);
@@ -324,7 +344,7 @@ function render(p) {
   solution = Array.from({ length: H }, () => Array(W).fill(null));
   const nums = {}, arrows = {};
   for (const e of p.entries) {
-    e.done = false; e.wrong = false;
+    e.done = false; e.wrong = false; e.helped = false;
     const dr = e.direction === "down" ? 1 : 0, dc = e.direction === "across" ? 1 : 0;
     for (let i = 0; i < e.length; i++) solution[e.row + dr * i][e.col + dc * i] = e.answer[i];
     const k0 = e.row + "," + e.col; nums[k0] = e.number; arrows[k0] = (arrows[k0] || "") + (e.direction === "across" ? "→" : "↓");
@@ -484,7 +504,7 @@ function goNext(e) {
   goTo(keys, s);
 }
 function allDone() {
-  finish("auto");
+  finish("auto"); completeRound();
   $("clue").textContent = "🎉 Harika!";
   wide = true; updWide(); cam();                      // tüm tahta görünsün
   for (const k in cellDivs) {
@@ -507,16 +527,17 @@ function showResult() {
   };
   sec("Hatasız bildiklerin", "g", clean);
   sec("Yanlış yaptıkların", "r", bad);
+  $("resnext").textContent = gdone ? "Üniteye dön" : "Sonraki bulmaca";
   $("resm").classList.add("on");
 }
-$("resnext").addEventListener("click", () => { $("resm").classList.remove("on"); newPuzzle(); });
+$("resnext").addEventListener("click", () => { $("resm").classList.remove("on"); if (gdone) { PUZZLE = null; unitMenu(); } else newPuzzle(); });
 $("resclose").addEventListener("click", () => $("resm").classList.remove("on"));
 
 // ---------- Sesli harfleri aç, cevapları göster ----------
 $("bvow").addEventListener("click", () => {
   if (!PUZZLE || finished) return;
   for (const k in inputs) if ("AEIOU".includes(solAt(k)) && !isLocked(k)) setCell(k, solAt(k));
-  PUZZLE.entries.forEach(checkWord);
+  PUZZLE.entries.forEach((e) => (e.helped = true)); PUZZLE.entries.forEach(checkWord);
   if (PUZZLE.entries.every((x) => x.done)) allDone(); else { updateKeyboard(); }
 });
 $("breveal").addEventListener("click", () => {
@@ -533,12 +554,12 @@ function finish(mode) {
   finished = true;
   for (const e of PUZZLE.entries) {
     let r = null;
-    if (e.done) r = !e.wrong; else if (mode === "reveal") r = false;
+    if (e.done) r = !e.wrong && !e.helped; else if (mode === "reveal") r = false;
     if (r === null) continue;
     const w = Object.assign({ streak: 0, correct: 0, wrong: 0 }, store.words[e.id]);
     w.streak = r ? w.streak + 1 : 0;
     if (r) w.correct++; else w.wrong++;
-    store.words[e.id] = w;
+    w.a = e.answer; w.t = e.turkish; w.s = e.seq; store.words[e.id] = w;
   }
   persist(); updateBar();
 }
